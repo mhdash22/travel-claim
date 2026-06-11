@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn2:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns="http://www.omg.org/bpmn20"
+  xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:bpsim="http://www.bpsim.org/schemas/1.0"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:drools="http://www.jboss.org/drools"
+  id="_FX0jsGUUEfGhGu_fCLSF6w"
+  xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd http://www.jboss.org/drools drools.xsd http://www.bpsim.org/schemas/1.0 bpsim.xsd http://www.omg.org/spec/DD/20100524/DC DC.xsd http://www.omg.org/spec/DD/20100524/DI DI.xsd "
+  exporter="jBPM Process Modeler" exporterVersion="2.0"
+  targetNamespace="http://www.omg.org/bpmn20">
+
+  <bpmn2:itemDefinition id="_claimIdItem"          structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimTypeItem"        structureRef="String"/>
+  <bpmn2:itemDefinition id="_policyNumberItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_policyTypeItem"       structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimAmountItem"      structureRef="Float"/>
+  <bpmn2:itemDefinition id="_claimantEmailItem"    structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimantNameItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_validationResultItem" structureRef="String"/>
+  <bpmn2:itemDefinition id="_rejectedByItem"       structureRef="String"/>
+  <bpmn2:itemDefinition id="_commentsItem"         structureRef="String"/>
+
+  <bpmn2:process id="Sub-TravelClaim.PolicyValidation"
+    drools:packageName="com.myspace" drools:version="1.0" drools:adHoc="false"
+    name="Sub-PolicyValidation" isExecutable="true" processType="Public">
+
+    <bpmn2:property id="claimId"          itemSubjectRef="_claimIdItem"          name="claimId"/>
+    <bpmn2:property id="claimType"        itemSubjectRef="_claimTypeItem"        name="claimType"/>
+    <bpmn2:property id="policyNumber"     itemSubjectRef="_policyNumberItem"     name="policyNumber"/>
+    <bpmn2:property id="policyType"       itemSubjectRef="_policyTypeItem"       name="policyType"/>
+    <bpmn2:property id="claimAmount"      itemSubjectRef="_claimAmountItem"      name="claimAmount"/>
+    <bpmn2:property id="claimantEmail"    itemSubjectRef="_claimantEmailItem"    name="claimantEmail"/>
+    <bpmn2:property id="claimantName"     itemSubjectRef="_claimantNameItem"     name="claimantName"/>
+    <bpmn2:property id="validationResult" itemSubjectRef="_validationResultItem" name="validationResult"/>
+    <bpmn2:property id="rejectedBy"       itemSubjectRef="_rejectedByItem"       name="rejectedBy"/>
+    <bpmn2:property id="comments"         itemSubjectRef="_commentsItem"         name="comments"/>
+
+    <bpmn2:sequenceFlow id="sf_pv_start_to_rest" sourceRef="pv_start"          targetRef="pv_script_validate"/>
+    <bpmn2:sequenceFlow id="sf_pv_rest_to_parse" sourceRef="pv_script_validate" targetRef="pv_gw_valid"/>
+    <bpmn2:sequenceFlow id="sf_pv_prep_to_rej"   sourceRef="pv_script_prep_reject" targetRef="pv_call_rejection"/>
+    <bpmn2:sequenceFlow id="sf_pv_rej_to_end"    sourceRef="pv_call_rejection"  targetRef="pv_end_rejected"/>
+
+    <!--
+      FIX: Original used language="http://www.java.com/java" with KieFunctions.equalsTo()
+      which requires a dependency that may not be on the classpath in all jBPM setups.
+      Changed to MVEL String.equals() which is always available.
+    -->
+    <bpmn2:sequenceFlow id="sf_pv_valid" name="VALID" sourceRef="pv_gw_valid" targetRef="pv_end_valid">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[VALID]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.mvel.org/2.0"><![CDATA[validationResult != null && validationResult.equals("VALID")]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <bpmn2:sequenceFlow id="sf_pv_invalid" name="INVALID" sourceRef="pv_gw_valid" targetRef="pv_script_prep_reject">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[INVALID]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.mvel.org/2.0"><![CDATA[validationResult == null || !validationResult.equals("VALID")]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <bpmn2:startEvent id="pv_start" name="Start">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Start]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:outgoing>sf_pv_start_to_rest</bpmn2:outgoing>
+    </bpmn2:startEvent>
+
+    <!--
+      APIs called by this script (for reference):
+      ─────────────────────────────────────────────────────────────────
+      1. POST https://ids-ctr-pt.neutrinos-apps.com/token
+         Content-Type: application/x-www-form-urlencoded
+         Body: client_secret=<secret>&client_id=<id>&grant_type=client_credentials
+         Response: { "access_token": "<token>" }
+
+      2. POST https://reels-pt.neutrinos-apps.com/integration/api/runtime/sync
+         Content-Type: application/json
+         Authorization: Bearer <access_token>
+         Body: { "workflowId":"00fa80b2-b421-4a23-a478-9ea073a98f25",
+                 "version":"1.0.0",
+                 "inputObj":{ "claiment_policy_id": "<policyNumber>" },
+                 "subFlowIDs":[] }
+         Response: { "result": { "policy_id": "<id-or-empty>" } }
+         Logic: non-empty policy_id → "VALID"; empty/null/absent → "INVALID"
+      ─────────────────────────────────────────────────────────────────
+    -->
+    <bpmn2:scriptTask id="pv_script_validate" name="Validate Policy" scriptFormat="http://www.javascript.com/javascript">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Validate Policy]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_start_to_rest</bpmn2:incoming>
+      <bpmn2:outgoing>sf_pv_rest_to_parse</bpmn2:outgoing>
+      <bpmn2:script><![CDATA[var policyNumber = kcontext.getVariable("policyNumber");
+
+// ── Step 1: Fetch Bearer Token ───────────────────────────────────────────────
+var token = "";
+try {
+  var tokenUrl  = new java.net.URL("https://ids-ctr-pt.neutrinos-apps.com/token");
+  var tokenConn = tokenUrl.openConnection();
+  tokenConn.setRequestMethod("POST");
+  tokenConn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+  tokenConn.setDoOutput(true);
+  tokenConn.setConnectTimeout(15000); tokenConn.setReadTimeout(15000);
+  var tokenBody = "client_secret=e28WZR6ZKyrYILTSKKClFEwNlYoGR2cvISwFCoIXP4S7DJgsaqhHRSNqpoWgYbcx_DUlrSkoA1zS5uFOzP-J9B"
+                + "&client_id=0ddh_euTKkSA682Yy5HuB&grant_type=client_credentials";
+  var tokenOs = tokenConn.getOutputStream();
+  tokenOs.write(new java.lang.String(tokenBody).getBytes("UTF-8")); tokenOs.flush(); tokenOs.close();
+  var tokenCode = tokenConn.getResponseCode();
+  var tokenBr = new java.io.BufferedReader(new java.io.InputStreamReader(
+    tokenCode >= 400 ? tokenConn.getErrorStream() : tokenConn.getInputStream(), "UTF-8"));
+  var tokenLine; var tokenSb = new java.lang.StringBuilder();
+  while ((tokenLine = tokenBr.readLine()) != null) tokenSb.append(tokenLine);
+  tokenBr.close(); tokenConn.disconnect();
+  var tokenParsed = JSON.parse(tokenSb.toString());
+  token = tokenParsed.access_token || "";
+  print("[PV] Token fetched HTTP=" + tokenCode);
+} catch(e) { print("[PV] Token fetch ERROR: " + e); }
+
+// ── Step 2: Call Policy Validation API ──────────────────────────────────────
+var body = JSON.stringify({
+  workflowId: "00fa80b2-b421-4a23-a478-9ea073a98f25", version: "1.0.0",
+  inputObj: { claiment_policy_id: policyNumber }, subFlowIDs: []
+});
+var rawResult = "";
+try {
+  var url  = new java.net.URL("https://reels-pt.neutrinos-apps.com/integration/api/runtime/sync");
+  var conn = url.openConnection();
+  conn.setRequestMethod("POST");
+  conn.setRequestProperty("Content-Type", "application/json");
+  conn.setRequestProperty("Authorization", "Bearer " + token);
+  conn.setDoOutput(true); conn.setConnectTimeout(30000); conn.setReadTimeout(30000);
+  var os = conn.getOutputStream();
+  os.write(new java.lang.String(body).getBytes("UTF-8")); os.flush(); os.close();
+  var code = conn.getResponseCode();
+  var br = new java.io.BufferedReader(new java.io.InputStreamReader(
+    code >= 400 ? conn.getErrorStream() : conn.getInputStream(), "UTF-8"));
+  var line; var sb = new java.lang.StringBuilder();
+  while ((line = br.readLine()) != null) sb.append(line);
+  br.close(); rawResult = sb.toString();
+  print("[PV] HTTP=" + code + " body=" + rawResult);
+  conn.disconnect();
+} catch(e) {
+  print("[PV] ERROR: " + e);
+  rawResult = "{\"result\":{\"policy_id\":\"\"}}";
+}
+
+// ── Step 3: Parse result ─────────────────────────────────────────────────────
+var validationResult = "INVALID";
+try {
+  var parsed   = JSON.parse(rawResult);
+  var policyId = parsed && parsed.result && parsed.result.policy_id;
+  if (policyId !== null && policyId !== undefined && policyId !== "") validationResult = "VALID";
+} catch(e) { print("[PV] Parse ERROR: " + e); }
+
+print("[PV] validationResult=" + validationResult);
+kcontext.setVariable("validationResult", validationResult);]]></bpmn2:script>
+    </bpmn2:scriptTask>
+
+    <!-- FIX: XOR now uses MVEL String.equals() instead of KieFunctions.equalsTo() -->
+    <bpmn2:exclusiveGateway id="pv_gw_valid" name="Policy Valid?" gatewayDirection="Diverging">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Policy Valid?]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_rest_to_parse</bpmn2:incoming>
+      <bpmn2:outgoing>sf_pv_valid</bpmn2:outgoing>
+      <bpmn2:outgoing>sf_pv_invalid</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+
+    <bpmn2:scriptTask id="pv_script_prep_reject" name="Prep Reject" scriptFormat="http://www.javascript.com/javascript">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Prep Reject]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_invalid</bpmn2:incoming>
+      <bpmn2:outgoing>sf_pv_prep_to_rej</bpmn2:outgoing>
+      <bpmn2:script><![CDATA[
+kcontext.setVariable("rejectedBy", "Policy Validation");
+kcontext.setVariable("comments",   "Invalid or inactive policy: " + kcontext.getVariable("policyNumber"));
+print("[PV] Policy INVALID – preparing rejection for policyNumber=" + kcontext.getVariable("policyNumber"));
+      ]]></bpmn2:script>
+    </bpmn2:scriptTask>
+
+    <bpmn2:callActivity id="pv_call_rejection" drools:independent="false"
+      drools:waitForCompletion="true" name="Rejection Flow"
+      calledElement="Sub-TravelClaim.RejectionFlow">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Rejection Flow]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_prep_to_rej</bpmn2:incoming>
+      <bpmn2:outgoing>sf_pv_rej_to_end</bpmn2:outgoing>
+    </bpmn2:callActivity>
+
+    <bpmn2:endEvent id="pv_end_valid" name="Valid">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Valid]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_valid</bpmn2:incoming>
+    </bpmn2:endEvent>
+
+    <bpmn2:endEvent id="pv_end_rejected" name="Rejected">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Rejected]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_pv_rej_to_end</bpmn2:incoming>
+      <bpmn2:terminateEventDefinition id="_FX0js2UUEfGhGu_fCLSF6w"/>
+    </bpmn2:endEvent>
+
+  </bpmn2:process>
+
+  <bpmndi:BPMNDiagram id="_FX0jtGUUEfGhGu_fCLSF6w">
+    <bpmndi:BPMNPlane id="_FX0jtWUUEfGhGu_fCLSF6w" bpmnElement="Sub-TravelClaim.PolicyValidation">
+      <bpmndi:BPMNShape id="shape_pv_start"             bpmnElement="pv_start"><dc:Bounds height="56.0" width="56.0" x="60.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_script_validate"   bpmnElement="pv_script_validate"><dc:Bounds height="80.0" width="140.0" x="160.0" y="188.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_gw_valid"          bpmnElement="pv_gw_valid"><dc:Bounds height="56.0" width="56.0" x="590.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_end_valid"         bpmnElement="pv_end_valid"><dc:Bounds height="56.0" width="56.0" x="720.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_script_prep_reject" bpmnElement="pv_script_prep_reject"><dc:Bounds height="60.0" width="140.0" x="590.0" y="320.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_call_rejection"    bpmnElement="pv_call_rejection"><dc:Bounds height="60.0" width="140.0" x="790.0" y="320.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_pv_end_rejected"      bpmnElement="pv_end_rejected"><dc:Bounds height="56.0" width="56.0" x="990.0" y="330.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="e_pv_start_to_rest"    bpmnElement="sf_pv_start_to_rest"><di:waypoint xsi:type="dc:Point" x="116.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="160.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_pv_rest_to_parse"    bpmnElement="sf_pv_rest_to_parse"><di:waypoint xsi:type="dc:Point" x="300.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="590.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_pv_valid"            bpmnElement="sf_pv_valid"><di:waypoint xsi:type="dc:Point" x="618.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="720.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_pv_invalid"          bpmnElement="sf_pv_invalid"><di:waypoint xsi:type="dc:Point" x="618.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="660.0" y="320.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_pv_prep_to_rej"      bpmnElement="sf_pv_prep_to_rej"><di:waypoint xsi:type="dc:Point" x="730.0" y="350.0"/><di:waypoint xsi:type="dc:Point" x="790.0" y="350.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_pv_rej_to_end"       bpmnElement="sf_pv_rej_to_end"><di:waypoint xsi:type="dc:Point" x="930.0" y="350.0"/><di:waypoint xsi:type="dc:Point" x="990.0" y="358.0"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>

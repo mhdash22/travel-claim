@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn2:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns="http://www.omg.org/bpmn20"
+  xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:bpsim="http://www.bpsim.org/schemas/1.0"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:drools="http://www.jboss.org/drools"
+  id="_k6m9UGXKEfGhGu_fCLSF6w"
+  xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd http://www.jboss.org/drools drools.xsd http://www.bpsim.org/schemas/1.0 bpsim.xsd http://www.omg.org/spec/DD/20100524/DC DC.xsd http://www.omg.org/spec/DD/20100524/DI DI.xsd "
+  exporter="jBPM Process Modeler" exporterVersion="2.0"
+  targetNamespace="http://www.omg.org/bpmn20">
+
+  <bpmn2:itemDefinition id="_claimIdItem"          structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimAmountItem"      structureRef="Float"/>
+  <bpmn2:itemDefinition id="_policyNumberItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_policyTypeItem"       structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimantEmailItem"    structureRef="String"/>
+  <bpmn2:itemDefinition id="_claimantNameItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_assignee_managerItem" structureRef="String"/>
+  <bpmn2:itemDefinition id="_managerDecisionItem"  structureRef="Boolean"/>
+  <bpmn2:itemDefinition id="_managerCommentsItem"  structureRef="String"/>
+  <bpmn2:itemDefinition id="_rejectedByItem"       structureRef="String"/>
+  <bpmn2:itemDefinition id="_commentsItem"         structureRef="String"/>
+
+  <bpmn2:itemDefinition id="_mgr_task_approval_TaskNameInputXItem"         structureRef="Object"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_SkippableInputXItem"        structureRef="Object"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_GroupIdInputXItem"          structureRef="Object"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_DescriptionInputXItem"      structureRef="Object"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_PriorityInputXItem"         structureRef="Object"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_claimIdInputXItem"          structureRef="String"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_claimAmountInputXItem"      structureRef="Float"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_policyNumberInputXItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_policyTypeInputXItem"       structureRef="String"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_claimantNameInputXItem"     structureRef="String"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_claimantEmailInputXItem"    structureRef="String"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_managerDecisionOutputXItem" structureRef="Boolean"/>
+  <bpmn2:itemDefinition id="_mgr_task_approval_managerCommentsOutputXItem" structureRef="String"/>
+
+  <bpmn2:process id="Sub-TravelClaim.ManagerApproval"
+    drools:packageName="com.myspace" drools:version="1.0" drools:adHoc="false"
+    name="Sub-ManagerApproval" isExecutable="true" processType="Public">
+
+    <bpmn2:property id="claimId"          itemSubjectRef="_claimIdItem"          name="claimId"/>
+    <bpmn2:property id="claimAmount"      itemSubjectRef="_claimAmountItem"      name="claimAmount"/>
+    <bpmn2:property id="policyNumber"     itemSubjectRef="_policyNumberItem"     name="policyNumber"/>
+    <bpmn2:property id="policyType"       itemSubjectRef="_policyTypeItem"       name="policyType"/>
+    <bpmn2:property id="claimantEmail"    itemSubjectRef="_claimantEmailItem"    name="claimantEmail"/>
+    <bpmn2:property id="claimantName"     itemSubjectRef="_claimantNameItem"     name="claimantName"/>
+    <bpmn2:property id="assignee_manager" itemSubjectRef="_assignee_managerItem" name="assignee_manager"/>
+    <bpmn2:property id="managerDecision"  itemSubjectRef="_managerDecisionItem"  name="managerDecision"/>
+    <bpmn2:property id="managerComments"  itemSubjectRef="_managerCommentsItem"  name="managerComments"/>
+    <bpmn2:property id="rejectedBy"       itemSubjectRef="_rejectedByItem"       name="rejectedBy"/>
+    <bpmn2:property id="comments"         itemSubjectRef="_commentsItem"         name="comments"/>
+
+    <bpmn2:sequenceFlow id="sf_mgr_start_to_task" sourceRef="mgr_start"              targetRef="mgr_task_approval"/>
+    <bpmn2:sequenceFlow id="sf_mgr_task_to_gw"    sourceRef="mgr_task_approval"      targetRef="mgr_gw_decision"/>
+    <bpmn2:sequenceFlow id="sf_mgr_prep_to_rej"   sourceRef="mgr_script_prep_reject" targetRef="mgr_call_rejection"/>
+    <bpmn2:sequenceFlow id="sf_mgr_rej_to_end"    sourceRef="mgr_call_rejection"     targetRef="mgr_end_rejected"/>
+
+    <!-- FIX: Both branches now use MVEL (was mvel/javascript mix) -->
+    <bpmn2:sequenceFlow id="sf_mgr_approved" name="APPROVED" sourceRef="mgr_gw_decision" targetRef="mgr_end_approved">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[APPROVED]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.mvel.org/2.0"><![CDATA[managerDecision == true]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <bpmn2:sequenceFlow id="sf_mgr_rejected" name="REJECTED" sourceRef="mgr_gw_decision" targetRef="mgr_script_prep_reject">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[REJECTED]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression" language="http://www.mvel.org/2.0"><![CDATA[managerDecision == false || managerDecision == null]]></bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <bpmn2:startEvent id="mgr_start" name="Start">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Start]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:outgoing>sf_mgr_start_to_task</bpmn2:outgoing>
+    </bpmn2:startEvent>
+
+    <!--
+      FIX – UserTask: Added claimId, claimAmount, policyNumber, policyType,
+      claimantName, claimantEmail as data inputs so the manager sees full context.
+    -->
+    <bpmn2:userTask id="mgr_task_approval" name="Manager Approval">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Manager Approval]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_start_to_task</bpmn2:incoming>
+      <bpmn2:outgoing>sf_mgr_task_to_gw</bpmn2:outgoing>
+      <bpmn2:ioSpecification id="_k6m9U2XKEfGhGu_fCLSF6w">
+        <bpmn2:dataInput id="mgr_task_approval_TaskNameInputX"         drools:dtype="Object"  itemSubjectRef="_mgr_task_approval_TaskNameInputXItem"         name="TaskName"/>
+        <bpmn2:dataInput id="mgr_task_approval_SkippableInputX"        drools:dtype="Object"  itemSubjectRef="_mgr_task_approval_SkippableInputXItem"        name="Skippable"/>
+        <bpmn2:dataInput id="mgr_task_approval_GroupIdInputX"          drools:dtype="Object"  itemSubjectRef="_mgr_task_approval_GroupIdInputXItem"          name="GroupId"/>
+        <bpmn2:dataInput id="mgr_task_approval_DescriptionInputX"      drools:dtype="Object"  itemSubjectRef="_mgr_task_approval_DescriptionInputXItem"      name="Description"/>
+        <bpmn2:dataInput id="mgr_task_approval_PriorityInputX"         drools:dtype="Object"  itemSubjectRef="_mgr_task_approval_PriorityInputXItem"         name="Priority"/>
+        <bpmn2:dataInput id="mgr_task_approval_claimIdInputX"          drools:dtype="String"  itemSubjectRef="_mgr_task_approval_claimIdInputXItem"          name="claimId"/>
+        <bpmn2:dataInput id="mgr_task_approval_claimAmountInputX"      drools:dtype="Float"   itemSubjectRef="_mgr_task_approval_claimAmountInputXItem"      name="claimAmount"/>
+        <bpmn2:dataInput id="mgr_task_approval_policyNumberInputX"     drools:dtype="String"  itemSubjectRef="_mgr_task_approval_policyNumberInputXItem"     name="policyNumber"/>
+        <bpmn2:dataInput id="mgr_task_approval_policyTypeInputX"       drools:dtype="String"  itemSubjectRef="_mgr_task_approval_policyTypeInputXItem"       name="policyType"/>
+        <bpmn2:dataInput id="mgr_task_approval_claimantNameInputX"     drools:dtype="String"  itemSubjectRef="_mgr_task_approval_claimantNameInputXItem"     name="claimantName"/>
+        <bpmn2:dataInput id="mgr_task_approval_claimantEmailInputX"    drools:dtype="String"  itemSubjectRef="_mgr_task_approval_claimantEmailInputXItem"    name="claimantEmail"/>
+        <bpmn2:dataOutput id="mgr_task_approval_managerDecisionOutputX" drools:dtype="Boolean" itemSubjectRef="_mgr_task_approval_managerDecisionOutputXItem" name="managerDecision"/>
+        <bpmn2:dataOutput id="mgr_task_approval_managerCommentsOutputX" drools:dtype="String"  itemSubjectRef="_mgr_task_approval_managerCommentsOutputXItem" name="managerComments"/>
+        <bpmn2:inputSet id="_k6m9VGXKEfGhGu_fCLSF6w">
+          <bpmn2:dataInputRefs>mgr_task_approval_TaskNameInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_SkippableInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_GroupIdInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_DescriptionInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_PriorityInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_claimIdInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_claimAmountInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_policyNumberInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_policyTypeInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_claimantNameInputX</bpmn2:dataInputRefs>
+          <bpmn2:dataInputRefs>mgr_task_approval_claimantEmailInputX</bpmn2:dataInputRefs>
+        </bpmn2:inputSet>
+        <bpmn2:outputSet id="_k6m9VWXKEfGhGu_fCLSF6w">
+          <bpmn2:dataOutputRefs>mgr_task_approval_managerDecisionOutputX</bpmn2:dataOutputRefs>
+          <bpmn2:dataOutputRefs>mgr_task_approval_managerCommentsOutputX</bpmn2:dataOutputRefs>
+        </bpmn2:outputSet>
+      </bpmn2:ioSpecification>
+      <bpmn2:dataInputAssociation id="_k6m9VmXKEfGhGu_fCLSF6w">
+        <bpmn2:targetRef>mgr_task_approval_TaskNameInputX</bpmn2:targetRef>
+        <bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[Manager_Approval]]></bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">mgr_task_approval_TaskNameInputX</bpmn2:to></bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation id="_k6m9WmXKEfGhGu_fCLSF6w">
+        <bpmn2:targetRef>mgr_task_approval_SkippableInputX</bpmn2:targetRef>
+        <bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[false]]></bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">mgr_task_approval_SkippableInputX</bpmn2:to></bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation id="_k6m9XmXKEfGhGu_fCLSF6w">
+        <bpmn2:targetRef>mgr_task_approval_GroupIdInputX</bpmn2:targetRef>
+        <bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[MANAGER]]></bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">mgr_task_approval_GroupIdInputX</bpmn2:to></bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation id="_k6m9YmXKEfGhGu_fCLSF6w">
+        <bpmn2:targetRef>mgr_task_approval_DescriptionInputX</bpmn2:targetRef>
+        <bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[Approve or reject high-value claim. Set managerDecision=true (APPROVE) or false (REJECT). Add managerComments.]]></bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">mgr_task_approval_DescriptionInputX</bpmn2:to></bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation id="_k6m9ZmXKEfGhGu_fCLSF6w">
+        <bpmn2:targetRef>mgr_task_approval_PriorityInputX</bpmn2:targetRef>
+        <bpmn2:assignment><bpmn2:from xsi:type="bpmn2:tFormalExpression"><![CDATA[2]]></bpmn2:from><bpmn2:to xsi:type="bpmn2:tFormalExpression">mgr_task_approval_PriorityInputX</bpmn2:to></bpmn2:assignment>
+      </bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>claimId</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_claimIdInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>claimAmount</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_claimAmountInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>policyNumber</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_policyNumberInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>policyType</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_policyTypeInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>claimantName</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_claimantNameInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataInputAssociation><bpmn2:sourceRef>claimantEmail</bpmn2:sourceRef><bpmn2:targetRef>mgr_task_approval_claimantEmailInputX</bpmn2:targetRef></bpmn2:dataInputAssociation>
+      <bpmn2:dataOutputAssociation id="_k6m9amXKEfGhGu_fCLSF6w">
+        <bpmn2:sourceRef>mgr_task_approval_managerDecisionOutputX</bpmn2:sourceRef>
+        <bpmn2:targetRef>managerDecision</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:dataOutputAssociation id="_k6m9a2XKEfGhGu_fCLSF6w">
+        <bpmn2:sourceRef>mgr_task_approval_managerCommentsOutputX</bpmn2:sourceRef>
+        <bpmn2:targetRef>managerComments</bpmn2:targetRef>
+      </bpmn2:dataOutputAssociation>
+      <bpmn2:potentialOwner id="_4cc1a4e9-a4c3-46d1-9c24-bb61b9bccccd">
+        <bpmn2:resourceAssignmentExpression><bpmn2:formalExpression>#{assignee_manager}</bpmn2:formalExpression></bpmn2:resourceAssignmentExpression>
+      </bpmn2:potentialOwner>
+      <bpmn2:potentialOwner id="_d81165e7-7085-4ee2-879b-708bad884de0">
+        <bpmn2:resourceAssignmentExpression><bpmn2:formalExpression>krisv</bpmn2:formalExpression></bpmn2:resourceAssignmentExpression>
+      </bpmn2:potentialOwner>
+    </bpmn2:userTask>
+
+    <bpmn2:exclusiveGateway id="mgr_gw_decision" name="Manager Decision?" gatewayDirection="Diverging">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Manager Decision?]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_task_to_gw</bpmn2:incoming>
+      <bpmn2:outgoing>sf_mgr_approved</bpmn2:outgoing>
+      <bpmn2:outgoing>sf_mgr_rejected</bpmn2:outgoing>
+    </bpmn2:exclusiveGateway>
+
+    <bpmn2:scriptTask id="mgr_script_prep_reject" name="Prep Reject" scriptFormat="http://www.javascript.com/javascript">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Prep Reject]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_rejected</bpmn2:incoming>
+      <bpmn2:outgoing>sf_mgr_prep_to_rej</bpmn2:outgoing>
+      <bpmn2:script><![CDATA[
+kcontext.setVariable("rejectedBy", "Manager");
+kcontext.setVariable("comments",   kcontext.getVariable("managerComments") || "");
+print("[MGR] Rejected by Manager | comments=" + kcontext.getVariable("managerComments"));
+      ]]></bpmn2:script>
+    </bpmn2:scriptTask>
+
+    <bpmn2:callActivity id="mgr_call_rejection" drools:independent="false"
+      drools:waitForCompletion="true" name="Rejection Flow"
+      calledElement="Sub-TravelClaim.RejectionFlow">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Rejection Flow]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_prep_to_rej</bpmn2:incoming>
+      <bpmn2:outgoing>sf_mgr_rej_to_end</bpmn2:outgoing>
+    </bpmn2:callActivity>
+
+    <bpmn2:endEvent id="mgr_end_approved" name="Approved">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Approved]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_approved</bpmn2:incoming>
+    </bpmn2:endEvent>
+
+    <bpmn2:endEvent id="mgr_end_rejected" name="Rejected">
+      <bpmn2:extensionElements>
+        <drools:metaData name="elementname"><drools:metaValue><![CDATA[Rejected]]></drools:metaValue></drools:metaData>
+      </bpmn2:extensionElements>
+      <bpmn2:incoming>sf_mgr_rej_to_end</bpmn2:incoming>
+      <bpmn2:terminateEventDefinition id="_k6m9cGXKEfGhGu_fCLSF6w"/>
+    </bpmn2:endEvent>
+
+  </bpmn2:process>
+
+  <bpmndi:BPMNDiagram id="_k6m9cWXKEfGhGu_fCLSF6w">
+    <bpmndi:BPMNPlane id="_k6m9cmXKEfGhGu_fCLSF6w" bpmnElement="Sub-TravelClaim.ManagerApproval">
+      <bpmndi:BPMNShape id="shape_mgr_start"              bpmnElement="mgr_start"><dc:Bounds height="56.0" width="56.0" x="60.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_task_approval"      bpmnElement="mgr_task_approval"><dc:Bounds height="80.0" width="140.0" x="180.0" y="188.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_gw_decision"        bpmnElement="mgr_gw_decision"><dc:Bounds height="56.0" width="56.0" x="390.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_end_approved"       bpmnElement="mgr_end_approved"><dc:Bounds height="56.0" width="56.0" x="530.0" y="200.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_script_prep_reject" bpmnElement="mgr_script_prep_reject"><dc:Bounds height="60.0" width="140.0" x="390.0" y="320.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_call_rejection"     bpmnElement="mgr_call_rejection"><dc:Bounds height="60.0" width="140.0" x="590.0" y="320.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape_mgr_end_rejected"       bpmnElement="mgr_end_rejected"><dc:Bounds height="56.0" width="56.0" x="800.0" y="330.0"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="e_mgr_start_to_task"    bpmnElement="sf_mgr_start_to_task"><di:waypoint xsi:type="dc:Point" x="116.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="180.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_mgr_task_to_gw"       bpmnElement="sf_mgr_task_to_gw"><di:waypoint xsi:type="dc:Point" x="320.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="390.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_mgr_approved"         bpmnElement="sf_mgr_approved"><di:waypoint xsi:type="dc:Point" x="446.0" y="228.0"/><di:waypoint xsi:type="dc:Point" x="530.0" y="228.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_mgr_rejected"         bpmnElement="sf_mgr_rejected"><di:waypoint xsi:type="dc:Point" x="418.0" y="256.0"/><di:waypoint xsi:type="dc:Point" x="418.0" y="320.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_mgr_prep_to_rej"      bpmnElement="sf_mgr_prep_to_rej"><di:waypoint xsi:type="dc:Point" x="530.0" y="350.0"/><di:waypoint xsi:type="dc:Point" x="590.0" y="350.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="e_mgr_rej_to_end"       bpmnElement="sf_mgr_rej_to_end"><di:waypoint xsi:type="dc:Point" x="730.0" y="350.0"/><di:waypoint xsi:type="dc:Point" x="800.0" y="358.0"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn2:definitions>
